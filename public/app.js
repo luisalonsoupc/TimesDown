@@ -23,6 +23,9 @@ const refs = {
   phasePill: document.querySelector("#phase-pill"),
   turnReadyScreen: document.querySelector("#turn-ready-screen"),
   readyPhase: document.querySelector("#ready-phase"),
+  phaseAnnouncement: document.querySelector("#phase-announcement"),
+  phaseAnnouncementTitle: document.querySelector("#phase-announcement-title"),
+  phaseAnnouncementText: document.querySelector("#phase-announcement-text"),
   readyTeam: document.querySelector("#ready-team"),
   readyMessage: document.querySelector("#ready-message"),
   readyScoreboard: document.querySelector("#ready-scoreboard"),
@@ -176,6 +179,12 @@ function renderGame(state) {
   refs.turnReadyScreen.classList.toggle("same-device-ready", state.mode === "same_device");
   refs.readyPhase.textContent = String(state.phase);
   refs.readyTeam.textContent = state.turnTeamName || "—";
+  const phaseAnnouncement = isReady ? state.phaseAnnouncement : null;
+  refs.phaseAnnouncement.classList.toggle("hidden", !phaseAnnouncement);
+  if (phaseAnnouncement) {
+    refs.phaseAnnouncementTitle.textContent = `¡Fase ${phaseAnnouncement.completedPhase} completada!`;
+    refs.phaseAnnouncementText.textContent = `La fase ${phaseAnnouncement.nextPhase} empieza con las mismas ${phaseAnnouncement.wordCount} palabras, en un orden aleatorio diferente.`;
+  }
   refs.nextTurnButton.classList.toggle("hidden", !state.canStartTurn);
   refs.readyWaitingNote.classList.toggle("hidden", state.canStartTurn);
   refs.readyMessage.textContent = state.mode === "same_device"

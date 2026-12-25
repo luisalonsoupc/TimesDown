@@ -8,8 +8,9 @@ import { Server } from "socket.io";
 
 const root = path.dirname(fileURLToPath(import.meta.url));
 const words = JSON.parse(fs.readFileSync(path.join(root, "data", "words.json"), "utf8"));
+const familiarExtra = JSON.parse(fs.readFileSync(path.join(root, "data", "familiar-extra.json"), "utf8"));
 const categories = {
-  familiar: { label: "Familiar", words: [...new Set(words.familiar)] },
+  familiar: { label: "Familiar", words: [...new Set([...words.familiar, ...familiarExtra])] },
   personas: { label: "Personas", words: [...new Set(words.personas)] },
   lugares: { label: "Lugares", words: [...new Set(words.lugares)] },
   personas_lugares: {
@@ -34,6 +35,25 @@ function randomCode() {
     code = Array.from({ length: 5 }, () => alphabet[crypto.randomInt(alphabet.length)]).join("");
   } while (games.has(code));
   return code;
+}
+
+function shuffledDifferent(items, previousOrders) {
+  const isPreviousOrder = (candidate) => previousOrders.some(
+    (previous) => previous.length === candidate.length && previous.every((word, index) => word === candidate[index])
+  );
+  let result = shuffled(items);
+  let attempts = 0;
+  while (isPreviousOrder(result) && attempts < 16) {
+    result = shuffled(items);
+    attempts += 1;
+  }
+  if (isPreviousOrder(result)) {
+    for (let offset = 1; offset < result.length; offset += 1) {
+      const rotated = result.slice(offset).concat(result.slice(0, offset));
+      if (!isPreviousOrder(rotated)) return rotated;
+    }
+  }
+  return result;
 }
 
 function cleanName(value) {
@@ -79,6 +99,7 @@ function makeSnapshot(game, socket) {
     turnStatus: game.turnStatus,
     teams: game.teams.map(({ id, name, score, phaseScores }) => ({ id, name, score, phaseScores })),
     phase: game.phase,
+    phaseAnnouncement: game.phaseAnnouncement,
     turnTeamId: game.status === "playing" ? activeTeam(game)?.id : null,
     turnTeamName: game.status === "playing" ? activeTeam(game)?.name : null,
     secondsLeft,
@@ -122,8 +143,7 @@ function broadcastGameList() {
 }
 
 function selectWord(game) {
-  const available = [...game.remaining].filter((word) => !game.shownThisTurn.has(word));
-  return available.length > 0 ? available[crypto.randomInt(available.length)] : null;
+  return game.phaseOrder.find((word) => game.remaining.has(word) && !game.shownThisTurn.has(word)) || null;
 }
 
 function prepareTurn(game) {
@@ -136,6 +156,7 @@ function prepareTurn(game) {
 
 function beginTurn(game) {
   game.turnStatus = "active";
+  game.phaseAnnouncement = null;
   game.shownThisTurn = new Set();
   game.deadline = Date.now() + game.settings.roundSeconds * 1000;
   changeWord(game);
@@ -154,6 +175,7 @@ function advanceTurn(game) {
   if (game.status !== "playing") return;
   game.turnIndex = (game.turnIndex + 1) % game.teams.length;
   prepareTurn(game);
+  game.phaseAnnouncement = null;
   broadcast(game);
 }
 
@@ -166,9 +188,17 @@ function advancePhaseOrFinish(game) {
     broadcast(game);
     return;
   }
+  const completedPhase = game.phase;
   game.phase += 1;
-  game.remaining = new Set(shuffled(game.selectedWords));
+  game.phaseOrder = shuffledDifferent(game.selectedWords, game.phaseOrderHistory);
+  game.phaseOrderHistory.push([...game.phaseOrder]);
+  game.remaining = new Set(game.selectedWords);
   prepareTurn(game);
+  game.phaseAnnouncement = {
+    completedPhase,
+    nextPhase: game.phase,
+    wordCount: game.selectedWords.length
+  };
   broadcast(game);
 }
 
@@ -218,6 +248,7 @@ io.on("connection", (socket) => {
       selectedWords: [],
       remaining: new Set(),
       phase: 0,
+      phaseAnnouncement: null,
       turnIndex: 0,
       turnStatus: "waiting",
       currentWord: null,
@@ -324,9 +355,13 @@ io.on("connection", (socket) => {
       return fail(socket, "Todos los equipos deben estar conectados para empezar.");
     }
     game.selectedWords = shuffled(categories[game.settings.category].words).slice(0, game.settings.wordCount);
-    game.remaining = new Set(shuffled(game.selectedWords));
+    game.phaseOrderHistory = [];
+    game.phaseOrder = shuffledDifferent(game.selectedWords, game.phaseOrderHistory);
+    game.phaseOrderHistory.push([...game.phaseOrder]);
+    game.remaining = new Set(game.selectedWords);
     game.status = "playing";
     game.phase = 1;
+    game.phaseAnnouncement = null;
     game.turnIndex = 0;
     prepareTurn(game);
     broadcast(game);

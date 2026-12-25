@@ -145,6 +145,10 @@
           </div>
           <section id="turn-ready-screen" class="turn-ready-screen panel hidden">
             <div class="ready-phase"><span class="live-dot"></span> FASE <b id="ready-phase">1</b> DE 3</div>
+            <div id="phase-announcement" class="phase-announcement hidden">
+              <strong id="phase-announcement-title">Fase completada</strong>
+              <p id="phase-announcement-text"></p>
+            </div>
             <div class="ready-heading"><span>Le toca a</span><h1 id="ready-team">Equipo</h1></div>
             <p id="ready-message" class="ready-message">Preparaos para describir y adivinar.</p>
             <div class="ready-score-panel">
@@ -182,7 +186,11 @@
                   <span class="answer-symbol">✓</span><span>¡Correcto!</span><kbd>→</kbd>
                 </button>
               </div>
-              <div class="play-footer"><span><i class="swipe-icon">↔</i> También puedes deslizar</span><span><b id="remaining-count">0</b> palabras pendientes</span></div>
+              <div class="swipe-hint" aria-label="Desliza a la izquierda para incorrecto y a la derecha para correcto">
+                <span><b>←</b> Desliza a la izquierda: <strong>Incorrecto</strong></span>
+                <span><b>→</b> Desliza a la derecha: <strong>Correcto</strong></span>
+              </div>
+              <div class="play-footer"><span><b id="remaining-count">0</b> palabras pendientes</span></div>
               <div id="waiting-overlay" class="waiting-overlay hidden">
                 <span class="waiting-spinner"></span><h2 id="waiting-title">Turno de otro equipo</h2><p id="waiting-description">La palabra aparecerá cuando sea vuestro turno.</p>
               </div>

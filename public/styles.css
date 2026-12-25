@@ -152,7 +152,9 @@ input::placeholder { color: #62727d; }
 .answer-button kbd { position: absolute; right: 9px; top: 7px; color: #a9b4b7; font: 9px var(--body); opacity: .6; }
 .play-footer { margin-top: auto; width: 100%; padding-top: 15px; display: flex; justify-content: space-between; border-top: 1px solid #2a3944; color: #83919a; font-size: 9px; }
 .play-footer b { color: var(--lime); }
-.swipe-icon { font-style: normal; font-size: 14px; vertical-align: -1px; color: var(--lime); margin-right: 4px; }
+.swipe-hint { display: flex; justify-content: center; flex-wrap: wrap; gap: 8px 22px; color: #aab6bd; font-size: 11px; text-align: center; padding-top: 12px; }
+.swipe-hint b { color: var(--lime); font: 700 17px var(--display); padding-right: 4px; }
+.swipe-hint strong { color: var(--text); }
 .scoreboard-panel { padding: 21px 19px; }
 .scoreboard-title { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--line); padding-bottom: 14px; }
 .scoreboard-title .eyebrow { font-size: 8px; }
@@ -188,6 +190,9 @@ input::placeholder { color: #62727d; }
 .turn-ready-screen { width: min(760px, 100%); min-height: 520px; margin: 0 auto; padding: clamp(22px, 5vw, 42px); display: flex; flex-direction: column; align-items: center; text-align: center; }
 .ready-phase { display: flex; align-items: center; gap: 8px; color: #aab7be; font-size: 10px; font-weight: 800; letter-spacing: 1.1px; }
 .ready-phase b { color: var(--lime); }
+.phase-announcement { width: min(520px, 100%); margin-top: 18px; padding: 13px 17px; border: 1px solid #637b3e; border-radius: 10px; background: #263426; text-align: center; }
+.phase-announcement strong { display: block; color: var(--lime); font: 700 15px var(--display); text-transform: uppercase; }
+.phase-announcement p { color: #e0e8d8; font-size: 12px; line-height: 1.5; margin: 5px 0 0; }
 .ready-heading { margin: 25px 0 0; }
 .ready-heading > span { display: block; color: #a4b1b8; font: 500 20px var(--display); }
 .ready-heading h1 { color: var(--lime); font: 700 clamp(36px, 8vw, 68px)/1.05 var(--display); letter-spacing: -2px; margin: 7px 0 0; overflow-wrap: anywhere; }
@@ -267,6 +272,8 @@ body.shared-play .word-card p { font-size: 13px; }
 body.shared-play .answer-controls { width: 100%; max-width: 900px; gap: 12px; }
 body.shared-play .answer-button { min-height: clamp(64px, 11vh, 98px); border-radius: 14px; font-size: clamp(14px, 2.4vw, 20px); }
 body.shared-play .answer-symbol { font-size: 1.5em; }
+body.shared-play .swipe-hint { gap: 5px 18px; padding-top: 1.2vh; font-size: clamp(10px, 1.8vw, 14px); }
+body.shared-play .swipe-hint b { font-size: 1.25em; }
 body.shared-play .play-footer { margin-top: 1.5vh; padding: 9px 0 0; font-size: clamp(10px, 1.8vw, 13px); }
 
 @media (max-height: 620px) {
