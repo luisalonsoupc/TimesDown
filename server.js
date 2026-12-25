@@ -59,17 +59,24 @@ function activeTeam(game) {
 
 function makeSnapshot(game, socket) {
   const isSameDevice = game.mode === "same_device";
-  const canSeeWord = game.status === "playing" &&
+  const canStartTurn = game.status === "playing" && game.turnStatus === "ready" &&
+    (isSameDevice || socket.data.teamId === activeTeam(game)?.id);
+  const canResumeTurn = game.status === "playing" && game.turnStatus === "paused" &&
+    (isSameDevice || socket.data.teamId === activeTeam(game)?.id);
+  const canSeeWord = game.status === "playing" && game.turnStatus === "active" &&
     (isSameDevice || socket.data.teamId === activeTeam(game)?.id);
   const remainingCount = game.remaining.size;
-  const secondsLeft = game.deadline
-    ? Math.max(0, Math.ceil((game.deadline - Date.now()) / 1000))
-    : 0;
+  const secondsLeft = game.turnStatus === "paused"
+    ? game.pausedSecondsLeft
+    : game.turnStatus === "active" && game.deadline
+      ? Math.max(0, Math.ceil((game.deadline - Date.now()) / 1000))
+      : 0;
   return {
     code: game.code,
     mode: game.mode,
     settings: game.settings,
     status: game.status,
+    turnStatus: game.turnStatus,
     teams: game.teams.map(({ id, name, score, phaseScores }) => ({ id, name, score, phaseScores })),
     phase: game.phase,
     turnTeamId: game.status === "playing" ? activeTeam(game)?.id : null,
@@ -79,6 +86,8 @@ function makeSnapshot(game, socket) {
     totalWords: game.selectedWords.length,
     currentWord: canSeeWord ? game.currentWord : null,
     wordId: canSeeWord ? game.wordId : null,
+    canStartTurn,
+    canResumeTurn,
     host: socket.data.hostToken === game.hostToken
   };
 }
@@ -96,32 +105,62 @@ function fail(socket, message) {
   socket.emit("errorMessage", message);
 }
 
-function selectWord(game, avoidWord = null) {
-  const available = [...game.remaining].filter((word) => word !== avoidWord);
-  const choices = available.length > 0 ? available : [...game.remaining];
-  return choices.length > 0 ? choices[crypto.randomInt(choices.length)] : null;
+function listAvailableGames() {
+  return [...games.values()]
+    .filter((game) => game.mode === "multiple_devices" && game.status === "waiting" && game.teams.length < 12)
+    .map((game) => ({
+      code: game.code,
+      teamCount: game.teams.length,
+      categoryLabel: game.settings.categoryLabel,
+      wordCount: game.settings.wordCount
+    }))
+    .sort((a, b) => a.code.localeCompare(b.code));
+}
+
+function broadcastGameList() {
+  io.emit("gameList", listAvailableGames());
+}
+
+function selectWord(game) {
+  const available = [...game.remaining].filter((word) => !game.shownThisTurn.has(word));
+  return available.length > 0 ? available[crypto.randomInt(available.length)] : null;
+}
+
+function prepareTurn(game) {
+  game.turnStatus = "ready";
+  game.currentWord = null;
+  game.deadline = null;
+  game.pausedSecondsLeft = null;
+  game.shownThisTurn = new Set();
 }
 
 function beginTurn(game) {
-  changeWord(game);
+  game.turnStatus = "active";
+  game.shownThisTurn = new Set();
   game.deadline = Date.now() + game.settings.roundSeconds * 1000;
+  changeWord(game);
 }
 
-function changeWord(game, avoidWord = null) {
-  game.currentWord = selectWord(game, avoidWord);
+function changeWord(game) {
+  const word = selectWord(game);
+  if (!word) return false;
+  game.currentWord = word;
+  game.shownThisTurn.add(word);
   game.wordId += 1;
+  return true;
 }
 
 function advanceTurn(game) {
   if (game.status !== "playing") return;
   game.turnIndex = (game.turnIndex + 1) % game.teams.length;
-  beginTurn(game);
+  prepareTurn(game);
   broadcast(game);
 }
 
 function advancePhaseOrFinish(game) {
   if (game.phase === 3) {
     game.status = "finished";
+    game.turnStatus = "finished";
     game.currentWord = null;
     game.deadline = null;
     broadcast(game);
@@ -129,7 +168,7 @@ function advancePhaseOrFinish(game) {
   }
   game.phase += 1;
   game.remaining = new Set(shuffled(game.selectedWords));
-  beginTurn(game);
+  prepareTurn(game);
   broadcast(game);
 }
 
@@ -144,6 +183,7 @@ io.on("connection", (socket) => {
   socket.emit("catalog", Object.fromEntries(
     Object.entries(categories).map(([id, category]) => [id, { label: category.label, count: category.words.length }])
   ));
+  socket.on("listGames", () => socket.emit("gameList", listAvailableGames()));
 
   socket.on("createGame", (payload = {}) => {
     const mode = payload.mode === "same_device" ? "same_device" : "multiple_devices";
@@ -179,8 +219,11 @@ io.on("connection", (socket) => {
       remaining: new Set(),
       phase: 0,
       turnIndex: 0,
+      turnStatus: "waiting",
       currentWord: null,
       deadline: null,
+      pausedSecondsLeft: null,
+      shownThisTurn: new Set(),
       wordId: 0
     };
     games.set(code, game);
@@ -188,6 +231,7 @@ io.on("connection", (socket) => {
     socket.data.hostToken = hostToken;
     socket.emit("credentials", { code, token: team.token, teamId: team.id, hostToken });
     broadcast(game);
+    broadcastGameList();
   });
 
   socket.on("joinGame", (payload = {}) => {
@@ -214,6 +258,7 @@ io.on("connection", (socket) => {
     bindTeam(socket, game, team);
     socket.emit("credentials", { code, token: team.token, teamId: team.id });
     broadcast(game);
+    broadcastGameList();
   });
 
   socket.on("resumeGame", (payload = {}) => {
@@ -283,13 +328,52 @@ io.on("connection", (socket) => {
     game.status = "playing";
     game.phase = 1;
     game.turnIndex = 0;
+    prepareTurn(game);
+    broadcast(game);
+    broadcastGameList();
+  });
+
+  socket.on("startTurn", () => {
+    const game = getGame(socket);
+    if (!game || game.status !== "playing" || game.turnStatus !== "ready") return;
+    if (game.mode !== "same_device" && socket.data.teamId !== activeTeam(game)?.id) {
+      return fail(socket, "Solo el equipo al que le toca puede empezar su turno.");
+    }
     beginTurn(game);
+    broadcast(game);
+  });
+
+  socket.on("pauseTurn", () => {
+    const game = getGame(socket);
+    if (!game || game.status !== "playing" || game.turnStatus !== "active") return;
+    if (game.mode !== "same_device" && socket.data.teamId !== activeTeam(game)?.id) {
+      return fail(socket, "Solo el equipo que está jugando puede pausar el turno.");
+    }
+    if (Date.now() >= game.deadline) {
+      advanceTurn(game);
+      return;
+    }
+    game.pausedSecondsLeft = Math.max(1, Math.ceil((game.deadline - Date.now()) / 1000));
+    game.turnStatus = "paused";
+    game.deadline = null;
+    broadcast(game);
+  });
+
+  socket.on("resumeTurn", () => {
+    const game = getGame(socket);
+    if (!game || game.status !== "playing" || game.turnStatus !== "paused") return;
+    if (game.mode !== "same_device" && socket.data.teamId !== activeTeam(game)?.id) {
+      return fail(socket, "Solo el equipo que está jugando puede reanudar el turno.");
+    }
+    game.turnStatus = "active";
+    game.deadline = Date.now() + game.pausedSecondsLeft * 1000;
+    game.pausedSecondsLeft = null;
     broadcast(game);
   });
 
   socket.on("answer", (payload = {}) => {
     const game = getGame(socket);
-    if (!game || game.status !== "playing") return;
+    if (!game || game.status !== "playing" || game.turnStatus !== "active") return;
     if (game.mode !== "same_device" && socket.data.teamId !== activeTeam(game)?.id) {
       return fail(socket, "Espera a que llegue el turno de tu equipo.");
     }
@@ -309,8 +393,30 @@ io.on("connection", (socket) => {
         return;
       }
     }
-    changeWord(game, game.currentWord);
+    if (!changeWord(game)) {
+      advanceTurn(game);
+      return;
+    }
     broadcast(game);
+  });
+
+  socket.on("leaveGame", () => {
+    const game = getGame(socket);
+    if (game) {
+      for (const team of game.teams) {
+        if (team.socketId === socket.id) team.socketId = null;
+      }
+      if (game.status === "waiting") {
+        broadcast(game);
+        broadcastGameList();
+      } else {
+        broadcast(game);
+      }
+    }
+    delete socket.data.code;
+    delete socket.data.teamId;
+    delete socket.data.hostToken;
+    socket.emit("leftGame");
   });
 
   socket.on("disconnect", () => {
@@ -318,16 +424,19 @@ io.on("connection", (socket) => {
     if (!game) return;
     const team = game.teams.find((item) => item.id === socket.data.teamId);
     if (team && team.socketId === socket.id) team.socketId = null;
-    if (game.status === "waiting") broadcast(game);
+    if (game.status === "waiting") {
+      broadcast(game);
+      broadcastGameList();
+    }
   });
 });
 
 setInterval(() => {
   const now = Date.now();
   for (const game of games.values()) {
-    if (game.status === "playing" && game.deadline && now >= game.deadline) {
+    if (game.status === "playing" && game.turnStatus === "active" && game.deadline && now >= game.deadline) {
       advanceTurn(game);
-    } else if (game.status === "playing" && game.deadline) {
+    } else if (game.status === "playing" && game.turnStatus === "active" && game.deadline) {
       broadcast(game);
     }
   }

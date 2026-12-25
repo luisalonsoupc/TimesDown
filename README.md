@@ -26,4 +26,6 @@ Las partidas se guardan en memoria en el proceso del servidor. Si el servicio se
 - **Cada equipo con su móvil:** crea la partida en un teléfono y comparte el código para que se una cada equipo con su propio dispositivo.
 - **Un solo móvil:** crea los equipos en el mismo teléfono; el dispositivo irá mostrando el turno del equipo correspondiente.
 
-Cada partida selecciona palabras al azar de `data/words.json`. La misma selección se utiliza en las tres fases.
+En ambos modos, el equipo al que le toca confirma el inicio de su turno y el marcador parcial solo aparece entre turnos. Durante la ronda se puede pausar y reanudar; la palabra se oculta mientras está en pausa. Se puede salir de una partida con confirmación. Las palabras falladas no se repiten al mismo equipo en ese turno, pero siguen disponibles para otros equipos o turnos de la fase hasta que alguien las acierte.
+
+Las partidas abiertas aparecen en la lista para unirse, aunque también se puede escribir el código manualmente. Cada partida selecciona palabras al azar de `data/words.json`; la misma selección se utiliza en las tres fases.

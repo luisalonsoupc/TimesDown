@@ -9,6 +9,7 @@ const refs = {
   joinForm: document.querySelector("#join-form"),
   category: document.querySelector("#category"),
   wordCount: document.querySelector("#word-count"),
+  availableGames: document.querySelector("#available-games"),
   joinCode: document.querySelector("#join-code"),
   lobbyCode: document.querySelector("#lobby-code"),
   lobbySettings: document.querySelector("#lobby-settings"),
@@ -20,6 +21,21 @@ const refs = {
   addTeamForm: document.querySelector("#add-team-form"),
   gameCode: document.querySelector("#game-code"),
   phasePill: document.querySelector("#phase-pill"),
+  turnReadyScreen: document.querySelector("#turn-ready-screen"),
+  readyPhase: document.querySelector("#ready-phase"),
+  readyTeam: document.querySelector("#ready-team"),
+  readyMessage: document.querySelector("#ready-message"),
+  readyScoreboard: document.querySelector("#ready-scoreboard"),
+  nextTurnButton: document.querySelector("#next-turn-button"),
+  readyWaitingNote: document.querySelector("#ready-waiting-note"),
+  readyExitButton: document.querySelector("#ready-exit-button"),
+  playLayout: document.querySelector("#play-layout"),
+  pauseButton: document.querySelector("#pause-button"),
+  pausedOverlay: document.querySelector("#paused-overlay"),
+  resumeTurnButton: document.querySelector("#resume-turn-button"),
+  pausedWaitingNote: document.querySelector("#paused-waiting-note"),
+  exitGameButton: document.querySelector("#exit-game-button"),
+  pausedExitButton: document.querySelector("#paused-exit-button"),
   turnLabel: document.querySelector("#turn-label"),
   turnTeam: document.querySelector("#turn-team"),
   timerValue: document.querySelector("#timer-value"),
@@ -49,6 +65,7 @@ let activeScreen = "home";
 function showScreen(name) {
   if (name === activeScreen) return;
   activeScreen = name;
+  if (name !== "game") document.body.classList.remove("shared-play");
   Object.entries(screens).forEach(([key, screen]) => screen.classList.toggle("hidden", key !== name));
   window.scrollTo({ top: 0, behavior: "smooth" });
 }
@@ -79,6 +96,7 @@ function updateWordMaximum() {
 }
 
 function renderLobby(state) {
+  document.body.classList.remove("shared-play");
   refs.lobbyCode.textContent = state.code;
   refs.teamCount.textContent = String(state.teams.length);
   refs.lobbySettings.innerHTML = "";
@@ -143,8 +161,67 @@ function renderGame(state) {
   refs.scorePhase.textContent = String(state.phase);
   refs.scoreRemaining.textContent = String(state.remainingCount);
   const scores = [...state.teams].sort((a, b) => b.score - a.score || a.name.localeCompare(b.name, "es"));
-  refs.scoreboard.replaceChildren();
-  scores.forEach((team, index) => {
+  renderScoreboard(refs.scoreboard, scores);
+  renderScoreboard(refs.readyScoreboard, scores);
+  const isReady = state.status === "playing" && state.turnStatus === "ready";
+  const isActive = state.status === "playing" && state.turnStatus === "active";
+  const isPaused = state.status === "playing" && state.turnStatus === "paused";
+  const isFinished = state.status === "finished";
+  const canPlay = isActive &&
+    (state.mode === "same_device" || state.turnTeamId === credentials?.teamId);
+  const canResume = isPaused && state.canResumeTurn;
+  refs.turnReadyScreen.classList.toggle("hidden", !isReady);
+  refs.playLayout.classList.toggle("hidden", !(isActive || isPaused || isFinished));
+  refs.playLayout.classList.toggle("finished-game", isFinished);
+  refs.turnReadyScreen.classList.toggle("same-device-ready", state.mode === "same_device");
+  refs.readyPhase.textContent = String(state.phase);
+  refs.readyTeam.textContent = state.turnTeamName || "—";
+  refs.nextTurnButton.classList.toggle("hidden", !state.canStartTurn);
+  refs.readyWaitingNote.classList.toggle("hidden", state.canStartTurn);
+  refs.readyMessage.textContent = state.mode === "same_device"
+    ? `Pasa el móvil a ${state.turnTeamName}. Cuando estéis listos, empezad el turno.`
+    : state.canStartTurn
+      ? "Cuando vuestro equipo esté listo, pulsad para empezar."
+      : `Esperad: ${state.turnTeamName} debe pulsar «Siguiente turno» en su móvil.`;
+  refs.waitingOverlay.classList.toggle("hidden", !isActive || canPlay);
+  refs.pausedOverlay.classList.toggle("hidden", !isPaused);
+  refs.resumeTurnButton.classList.toggle("hidden", !canResume);
+  refs.pausedWaitingNote.classList.toggle("hidden", canResume);
+  refs.pauseButton.classList.toggle("hidden", !canPlay);
+  refs.answerControls.classList.toggle("hidden", !canPlay);
+  refs.currentWord.classList.toggle("hidden", !canPlay);
+  refs.wordKicker.classList.toggle("hidden", !canPlay);
+  refs.playMessage.classList.toggle("hidden", !canPlay);
+  if (!canPlay && isActive) {
+    refs.waitingTitle.textContent = `Turno de ${state.turnTeamName}`;
+    refs.waitingDescription.textContent = "La palabra aparecerá cuando empiece el turno.";
+  }
+  if (canPlay && state.currentWord) {
+    refs.currentWord.textContent = state.currentWord;
+    refs.playMessage.textContent = state.mode === "same_device"
+      ? `Describe la palabra para ${state.turnTeamName}.`
+      : "Describe la palabra a tu equipo.";
+    if (previousWordId !== state.wordId) {
+      refs.currentWord.animate([{ opacity: .3, transform: "translateY(5px)" }, { opacity: 1, transform: "translateY(0)" }], { duration: 180 });
+      previousWordId = state.wordId;
+    }
+  } else {
+    refs.currentWord.textContent = "";
+  }
+  refs.finishedOverlay.classList.toggle("hidden", !isFinished);
+  document.body.classList.toggle("shared-play", state.mode === "same_device" && (isActive || isPaused));
+  if (isFinished) {
+    refs.turnLabel.textContent = "RESULTADO FINAL";
+    refs.turnTeam.textContent = scores[0]?.name || "";
+    refs.timerValue.textContent = "✓";
+    refs.timerProgress.style.strokeDashoffset = "0";
+  }
+  showScreen("game");
+}
+
+function renderScoreboard(container, teams) {
+  container.replaceChildren();
+  teams.forEach((team, index) => {
     const row = document.createElement("div");
     row.className = "score-row";
     const rank = document.createElement("span");
@@ -162,39 +239,23 @@ function renderGame(state) {
     points.className = "score-points";
     points.textContent = String(team.score);
     row.append(rank, details, points);
-    refs.scoreboard.append(row);
+    container.append(row);
   });
-  const canPlay = state.status === "playing" &&
-    (state.mode === "same_device" || state.turnTeamId === credentials?.teamId);
-  refs.waitingOverlay.classList.toggle("hidden", canPlay || state.status === "finished");
-  refs.answerControls.classList.toggle("hidden", !canPlay || state.status === "finished");
-  refs.currentWord.classList.toggle("hidden", !canPlay || state.status === "finished");
-  refs.wordKicker.classList.toggle("hidden", !canPlay || state.status === "finished");
-  refs.playMessage.classList.toggle("hidden", !canPlay || state.status === "finished");
-  if (!canPlay && state.status !== "finished") {
-    refs.waitingTitle.textContent = state.mode === "same_device" ? `Turno de ${state.turnTeamName}` : "Turno de otro equipo";
-    refs.waitingDescription.textContent = state.mode === "same_device"
-      ? "Pasa el móvil al equipo y que empiece a describir."
-      : `La palabra aparecerá cuando le toque a ${state.turnTeamName}.`;
-  }
-  if (canPlay && state.currentWord) {
-    refs.currentWord.textContent = state.currentWord;
-    refs.playMessage.textContent = state.mode === "same_device"
-      ? `Describe la palabra para ${state.turnTeamName}.`
-      : "Describe la palabra a tu equipo.";
-    if (previousWordId !== state.wordId) {
-      refs.currentWord.animate([{ opacity: .3, transform: "translateY(5px)" }, { opacity: 1, transform: "translateY(0)" }], { duration: 180 });
-      previousWordId = state.wordId;
-    }
-  }
-  refs.finishedOverlay.classList.toggle("hidden", state.status !== "finished");
-  if (state.status === "finished") {
-    refs.turnLabel.textContent = "RESULTADO FINAL";
-    refs.turnTeam.textContent = scores[0]?.name || "";
-    refs.timerValue.textContent = "✓";
-    refs.timerProgress.style.strokeDashoffset = "0";
-  }
-  showScreen("game");
+}
+
+function renderAvailableGames(games) {
+  refs.availableGames.replaceChildren();
+  const prompt = document.createElement("option");
+  prompt.value = "";
+  prompt.textContent = games.length ? "Selecciona una partida abierta…" : "No hay partidas abiertas ahora";
+  refs.availableGames.append(prompt);
+  games.forEach((game) => {
+    const option = document.createElement("option");
+    option.value = game.code;
+    option.textContent = `${game.code} · ${game.teamCount} equipos · ${game.categoryLabel}`;
+    refs.availableGames.append(option);
+  });
+  refs.availableGames.disabled = games.length === 0;
 }
 
 function escapeHTML(value) {
@@ -230,6 +291,10 @@ refs.joinForm.addEventListener("submit", (event) => {
   });
 });
 
+refs.availableGames.addEventListener("change", () => {
+  refs.joinCode.value = refs.availableGames.value;
+});
+
 refs.addTeamForm.addEventListener("submit", (event) => {
   event.preventDefault();
   const input = refs.addTeamForm.elements.name;
@@ -238,6 +303,9 @@ refs.addTeamForm.addEventListener("submit", (event) => {
 });
 
 refs.startGame.addEventListener("click", () => socket.emit("startGame"));
+refs.nextTurnButton.addEventListener("click", () => socket.emit("startTurn"));
+refs.pauseButton.addEventListener("click", () => socket.emit("pauseTurn"));
+refs.resumeTurnButton.addEventListener("click", () => socket.emit("resumeTurn"));
 document.querySelector("#correct-button").addEventListener("click", () => submitAnswer(true));
 document.querySelector("#wrong-button").addEventListener("click", () => submitAnswer(false));
 document.querySelector("#leave-lobby").addEventListener("click", () => {
@@ -252,16 +320,29 @@ document.querySelector("#copy-code").addEventListener("click", async () => {
     notify(`Código de partida: ${refs.lobbyCode.textContent}`);
   }
 });
-document.querySelector("#show-scoreboard").addEventListener("click", () => {
-  document.querySelector(".scoreboard-panel").scrollIntoView({ behavior: "smooth", block: "start" });
-});
 document.querySelector("#final-score").addEventListener("click", () => {
   refs.finishedOverlay.classList.add("hidden");
   document.querySelector(".scoreboard-panel").scrollIntoView({ behavior: "smooth", block: "start" });
 });
+document.querySelector("#finished-exit-button").addEventListener("click", exitCurrentGame);
+function exitCurrentGame() {
+  if (!window.confirm("¿Seguro que quieres salir de la partida y volver al inicio?")) return;
+  socket.emit("leaveGame");
+  localStorage.removeItem("timesdown-session");
+  credentials = null;
+  currentState = null;
+  refs.joinForm.reset();
+  document.body.classList.remove("shared-play");
+  showScreen("home");
+  notify("Has salido de la partida.");
+}
+refs.exitGameButton.addEventListener("click", exitCurrentGame);
+refs.pausedExitButton.addEventListener("click", exitCurrentGame);
+refs.readyExitButton.addEventListener("click", exitCurrentGame);
 refs.category.addEventListener("change", updateWordMaximum);
 refs.joinCode.addEventListener("input", () => {
   refs.joinCode.value = refs.joinCode.value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 5);
+  refs.availableGames.value = "";
 });
 
 window.addEventListener("keydown", (event) => {
@@ -282,6 +363,11 @@ socket.on("catalog", (catalog) => {
   window.wordCatalog = catalog;
   updateWordMaximum();
 });
+socket.on("gameList", renderAvailableGames);
+socket.on("leftGame", () => {
+  credentials = null;
+  currentState = null;
+});
 socket.on("credentials", (value) => {
   saveCredentials(value);
 });
@@ -292,6 +378,7 @@ socket.on("state", (state) => {
 });
 socket.on("errorMessage", notify);
 socket.on("connect", () => {
+  socket.emit("listGames");
   try {
     const saved = JSON.parse(localStorage.getItem("timesdown-session") || "null");
     if (saved?.code && saved?.token) {

@@ -84,6 +84,10 @@
                 <div><h2>Unirse a partida</h2><p>Introduce el código de tu equipo.</p></div>
               </div>
               <form id="join-form">
+                <label class="field-label" for="available-games">Partidas abiertas</label>
+                <select id="available-games" aria-label="Seleccionar una partida abierta">
+                  <option value="">Cargando partidas…</option>
+                </select>
                 <label class="field-label" for="join-code">Código de partida</label>
                 <input id="join-code" class="code-input" name="code" maxlength="5" placeholder="ABCDE" autocomplete="off" required>
                 <label class="field-label" for="join-team-name">Nombre de tu equipo</label>
@@ -138,10 +142,25 @@
           <div class="game-topline">
             <span class="game-code-label">PARTIDA <b id="game-code">-----</b></span>
             <span class="status-pill" id="phase-pill">FASE 1 DE 3</span>
-            <button class="text-button" id="show-scoreboard">Puntuación</button>
           </div>
-          <div class="play-layout">
+          <section id="turn-ready-screen" class="turn-ready-screen panel hidden">
+            <div class="ready-phase"><span class="live-dot"></span> FASE <b id="ready-phase">1</b> DE 3</div>
+            <div class="ready-heading"><span>Le toca a</span><h1 id="ready-team">Equipo</h1></div>
+            <p id="ready-message" class="ready-message">Preparaos para describir y adivinar.</p>
+            <div class="ready-score-panel">
+              <div class="scoreboard-title"><div><span class="eyebrow">PUNTUACIÓN HASTA AHORA</span><h2>Marcador parcial</h2></div><span class="scoreboard-trophy">✦</span></div>
+              <div id="ready-scoreboard" class="scoreboard"></div>
+            </div>
+            <button id="next-turn-button" class="button button-primary next-turn-button">Siguiente turno <span aria-hidden="true">→</span></button>
+            <p id="ready-waiting-note" class="ready-waiting-note hidden">Esperando a que empiece el equipo indicado…</p>
+            <button id="ready-exit-button" class="text-button">Salir de la partida</button>
+          </section>
+          <div id="play-layout" class="play-layout hidden">
             <section class="play-area panel" id="play-area">
+              <div class="play-controls">
+                <button id="pause-button" class="play-utility-button">Ⅱ Pausar</button>
+                <button id="exit-game-button" class="play-utility-button">Salir</button>
+              </div>
               <div class="turn-line"><span class="turn-indicator"></span><span id="turn-label">TURNO DE</span><strong id="turn-team">EQUIPO</strong></div>
               <div class="timer-wrap">
                 <svg class="timer-ring" viewBox="0 0 120 120" aria-hidden="true">
@@ -167,8 +186,14 @@
               <div id="waiting-overlay" class="waiting-overlay hidden">
                 <span class="waiting-spinner"></span><h2 id="waiting-title">Turno de otro equipo</h2><p id="waiting-description">La palabra aparecerá cuando sea vuestro turno.</p>
               </div>
+              <div id="paused-overlay" class="paused-overlay hidden">
+                <span class="pause-symbol">Ⅱ</span><p>PARTIDA EN PAUSA</p><h2>La palabra está oculta</h2>
+                <button id="resume-turn-button" class="button button-primary">Reanudar turno <span aria-hidden="true">→</span></button>
+                <p id="paused-waiting-note" class="paused-waiting-note hidden">El equipo que está jugando debe reanudar.</p>
+                <button id="paused-exit-button" class="text-button">Salir del juego</button>
+              </div>
               <div id="finished-overlay" class="finished-overlay hidden">
-                <span class="finish-confetti">✦</span><p>¡PARTIDA COMPLETADA!</p><h2>¡Qué gran juego!</h2><button id="final-score" class="button button-primary">Ver clasificación</button>
+                <span class="finish-confetti">✦</span><p>¡PARTIDA COMPLETADA!</p><h2>¡Qué gran juego!</h2><button id="final-score" class="button button-primary">Ver clasificación</button><button id="finished-exit-button" class="text-button">Salir al inicio</button>
               </div>
             </section>
             <aside class="panel scoreboard-panel">
