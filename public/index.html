@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="theme-color" content="#101923">
+    <meta name="description" content="Un juego de palabras por equipos. ¡Adivina antes de que se acabe el tiempo!">
+    <title>TimesDown — juego por equipos</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/styles.css">
+  </head>
+  <body>
+    <div class="app-shell">
+      <header class="topbar">
+        <a class="brand" href="/" aria-label="TimesDown inicio">
+          <span class="brand-mark">T</span>
+          <span>times<span class="brand-light">down</span></span>
+        </a>
+        <span class="topbar-note">EL JUEGO DE LAS PALABRAS</span>
+      </header>
+
+      <main>
+        <section id="home-screen" class="screen home-screen">
+          <div class="hero-copy">
+            <span class="eyebrow"><span class="eyebrow-dot"></span> REÚNE A TU EQUIPO</span>
+            <h1>Piensa rápido.<br><span>¡Que no se acabe el tiempo!</span></h1>
+            <p>Describe, adivina y pasa la palabra. Tres fases, un montón de risas y solo un equipo ganador.</p>
+          </div>
+
+          <div class="home-grid">
+            <article class="panel create-panel">
+              <div class="panel-heading">
+                <span class="step-number">01</span>
+                <div><h2>Crear partida</h2><p>Prepara el juego a tu manera.</p></div>
+              </div>
+              <form id="create-form">
+                <label class="field-label" for="team-name">Nombre de tu equipo</label>
+                <input id="team-name" name="teamName" maxlength="24" placeholder="p. ej. Los veloces" required>
+
+                <fieldset class="mode-field">
+                  <legend class="field-label">¿Cómo vais a jugar?</legend>
+                  <label class="mode-option">
+                    <input type="radio" name="mode" value="multiple_devices" checked>
+                    <span class="mode-card">
+                      <span class="mode-icon">▣</span>
+                      <span><strong>Un móvil por equipo</strong><small>Cada equipo se une con un código</small></span>
+                    </span>
+                  </label>
+                  <label class="mode-option">
+                    <input type="radio" name="mode" value="same_device">
+                    <span class="mode-card">
+                      <span class="mode-icon">▤</span>
+                      <span><strong>Un móvil para todos</strong><small>Los equipos comparten dispositivo</small></span>
+                    </span>
+                  </label>
+                </fieldset>
+
+                <div class="settings-grid">
+                  <div>
+                    <label class="field-label" for="category">Tipo de palabras</label>
+                    <select id="category" name="category">
+                      <option value="familiar">Familiar</option>
+                      <option value="personas">Personas</option>
+                      <option value="lugares">Lugares</option>
+                      <option value="personas_lugares">Personas y lugares</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label class="field-label" for="round-seconds">Tiempo por ronda</label>
+                    <div class="input-suffix"><input id="round-seconds" name="roundSeconds" type="number" min="15" max="180" value="60" required><span>seg</span></div>
+                  </div>
+                </div>
+                <label class="field-label" for="word-count">Palabras por partida</label>
+                <div class="input-suffix"><input id="word-count" name="wordCount" type="number" min="5" max="100" value="30" required><span>palabras</span></div>
+                <button class="button button-primary full-button" type="submit">Crear partida <span aria-hidden="true">→</span></button>
+              </form>
+            </article>
+
+            <article class="panel join-panel">
+              <div class="panel-heading">
+                <span class="step-number step-muted">02</span>
+                <div><h2>Unirse a partida</h2><p>Introduce el código de tu equipo.</p></div>
+              </div>
+              <form id="join-form">
+                <label class="field-label" for="join-code">Código de partida</label>
+                <input id="join-code" class="code-input" name="code" maxlength="5" placeholder="ABCDE" autocomplete="off" required>
+                <label class="field-label" for="join-team-name">Nombre de tu equipo</label>
+                <input id="join-team-name" name="teamName" maxlength="24" placeholder="p. ej. Los imparables" required>
+                <button class="button button-secondary full-button" type="submit">Unirse al juego <span aria-hidden="true">→</span></button>
+              </form>
+              <div class="how-to">
+                <span class="how-icon">i</span>
+                <p>¿No tienes código? Pide al equipo que creó la partida que lo comparta contigo.</p>
+              </div>
+            </article>
+          </div>
+        </section>
+
+        <section id="lobby-screen" class="screen hidden">
+          <div class="game-topline">
+            <button class="text-button" id="leave-lobby">← Inicio</button>
+            <span class="status-pill"><span class="live-dot"></span> SALA DE ESPERA</span>
+          </div>
+          <div class="lobby-layout">
+            <article class="panel lobby-main">
+              <div class="lobby-title">
+                <div><span class="eyebrow">PARTIDA LISTA PARA EMPEZAR</span><h1>¡Que empiece<br>la diversión!</h1></div>
+                <div class="code-box"><span>CÓDIGO DE PARTIDA</span><strong id="lobby-code">-----</strong><button id="copy-code" class="copy-button">Copiar</button></div>
+              </div>
+              <div class="lobby-info" id="lobby-settings"></div>
+              <div class="team-list-header"><h2>Equipos <span id="team-count" class="count-badge">0</span></h2><span id="teams-hint">Esperando a los demás…</span></div>
+              <div id="team-list" class="team-list"></div>
+              <form id="add-team-form" class="add-team-form hidden">
+                <input name="name" maxlength="24" placeholder="Nombre del equipo" aria-label="Nombre del equipo" required>
+                <button class="button button-secondary" type="submit">Añadir equipo</button>
+              </form>
+              <div class="lobby-actions">
+                <p id="start-hint">Se necesitan al menos dos equipos para empezar.</p>
+                <button id="start-game" class="button button-primary" disabled>Empezar partida <span aria-hidden="true">→</span></button>
+              </div>
+            </article>
+            <aside class="panel rules-panel">
+              <span class="rules-icon">✳</span>
+              <h2>Así se juega</h2>
+              <ol>
+                <li><span>01</span><p>Describe la palabra sin decirla ni usar partes de ella.</p></li>
+                <li><span>02</span><p>El equipo pulsa <b>Correcto</b> si la adivina.</p></li>
+                <li><span>03</span><p>Al acabar el tiempo, pasa el turno. Jugad las mismas palabras en tres fases.</p></li>
+              </ol>
+              <div class="rules-footer">¡Gana el equipo con más aciertos!</div>
+            </aside>
+          </div>
+        </section>
+
+        <section id="game-screen" class="screen hidden">
+          <div class="game-topline">
+            <span class="game-code-label">PARTIDA <b id="game-code">-----</b></span>
+            <span class="status-pill" id="phase-pill">FASE 1 DE 3</span>
+            <button class="text-button" id="show-scoreboard">Puntuación</button>
+          </div>
+          <div class="play-layout">
+            <section class="play-area panel" id="play-area">
+              <div class="turn-line"><span class="turn-indicator"></span><span id="turn-label">TURNO DE</span><strong id="turn-team">EQUIPO</strong></div>
+              <div class="timer-wrap">
+                <svg class="timer-ring" viewBox="0 0 120 120" aria-hidden="true">
+                  <circle class="timer-track" cx="60" cy="60" r="52"></circle>
+                  <circle id="timer-progress" class="timer-progress" cx="60" cy="60" r="52"></circle>
+                </svg>
+                <div class="timer-value"><strong id="timer-value">60</strong><span>SEG</span></div>
+              </div>
+              <div class="word-card">
+                <span id="word-kicker">ADIVINA LA PALABRA</span>
+                <h1 id="current-word">¡PREPARADOS!</h1>
+                <p id="play-message">Describe la palabra a tu equipo.</p>
+              </div>
+              <div id="answer-controls" class="answer-controls">
+                <button id="wrong-button" class="answer-button wrong-button" aria-label="Palabra incorrecta">
+                  <span class="answer-symbol">×</span><span>Incorrecto</span><kbd>←</kbd>
+                </button>
+                <button id="correct-button" class="answer-button correct-button" aria-label="Palabra correcta">
+                  <span class="answer-symbol">✓</span><span>¡Correcto!</span><kbd>→</kbd>
+                </button>
+              </div>
+              <div class="play-footer"><span><i class="swipe-icon">↔</i> También puedes deslizar</span><span><b id="remaining-count">0</b> palabras pendientes</span></div>
+              <div id="waiting-overlay" class="waiting-overlay hidden">
+                <span class="waiting-spinner"></span><h2 id="waiting-title">Turno de otro equipo</h2><p id="waiting-description">La palabra aparecerá cuando sea vuestro turno.</p>
+              </div>
+              <div id="finished-overlay" class="finished-overlay hidden">
+                <span class="finish-confetti">✦</span><p>¡PARTIDA COMPLETADA!</p><h2>¡Qué gran juego!</h2><button id="final-score" class="button button-primary">Ver clasificación</button>
+              </div>
+            </section>
+            <aside class="panel scoreboard-panel">
+              <div class="scoreboard-title"><div><span class="eyebrow">EN JUEGO</span><h2>Marcador</h2></div><span class="scoreboard-trophy">✦</span></div>
+              <div id="scoreboard" class="scoreboard"></div>
+              <div class="scoreboard-bottom"><span>FASE <b id="score-phase">1</b> / 3</span><span><b id="score-remaining">0</b> por acertar</span></div>
+            </aside>
+          </div>
+        </section>
+      </main>
+      <footer class="site-footer"><span>TimesDown</span><span>Hecho para jugar juntos</span></footer>
+    </div>
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+    <script src="/socket.io/socket.io.js"></script>
+    <script src="/app.js" type="module"></script>
+  </body>
+</html>
